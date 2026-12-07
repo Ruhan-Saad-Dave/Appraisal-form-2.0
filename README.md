@@ -210,6 +210,7 @@ npm run check:integrity
 
 ## Repository Notes
 
+- **New Maintainers & AI Agents:** Read [AGENTS.md](AGENTS.md) (and `Faculty_appraisal/Docs/HANDOVER_GUIDE.md`) before making changes or deploying.
 - Do not commit local `.env` files or private credentials.
 - Keep scoring changes centralized in the shared utility files where possible.
 - When adding a new role, school, or appraisal path, update both hierarchy routing and dashboard/report behavior.
