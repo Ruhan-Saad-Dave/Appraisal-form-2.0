@@ -2,7 +2,7 @@
 
 This repository is the React 19 + Vite 8 user-facing portal for PBAS (`https://pbas.dypiu.ac.in`), serving Faculty, HOD, Director, Dean, Center Head, Reporting Officer, Registrar, Vice Chancellor, and Non-Teaching Staff.
 
-> For full 3-repo architecture, Agile engineering workflow, VM deployment runbook, and backend security invariants, see `Faculty_appraisal/Docs/HANDOVER_GUIDE.md` and `Faculty_appraisal/Docs/TESTING_AND_DEPLOYMENT_RUNBOOK.md`.
+> For full 3-repo architecture, Agile engineering workflow, VM deployment runbook, dynamic form builder & multi-year preservation rules, and backend security invariants, see `Faculty_appraisal/Docs/HANDOVER_GUIDE.md`, `Faculty_appraisal/Docs/DYNAMIC_FORM_BUILDER_GUIDE.md`, and `Faculty_appraisal/Docs/TESTING_AND_DEPLOYMENT_RUNBOOK.md`.
 
 ---
 
