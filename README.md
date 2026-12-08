@@ -79,6 +79,9 @@ The application maps users to the correct appraisal form and review path using s
 
 ## Getting Started
 
+> **Full Localhost Demo (Zero-Postgres, Auto-Seeded Dummy Data):**
+> Start the backend demo server from `Faculty_appraisal` with `python scripts/local_demo/run_backend.py` (auto-creates a 2-year dummy SQLite DB with 25 synthetic accounts, password `Demo@1234`, 2FA disabled), create `.env.local` here with `VITE_API_BASE_URL=http://localhost:8000/api/v1` and `VITE_KEYCLOAK_URL=`, then run `npm install && npm run dev -- --port 5173`. See `Faculty_appraisal/Docs/LOCAL_DEMO_SETUP.md` for all demo accounts and Admin Panel setup.
+
 ### Prerequisites
 
 Install:
