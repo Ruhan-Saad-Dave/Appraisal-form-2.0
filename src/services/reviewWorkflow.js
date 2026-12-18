@@ -1,5 +1,11 @@
 import { api } from "./api";
 import { fetchSavedAppraisal } from "./appraisalPersistence";
+import {
+  broadcastReviewDecision,
+  getRemoteConflict,
+  getReviewVersion,
+  setReviewVersion,
+} from "./reviewConcurrencySync";
 import { getActiveAcademicYear } from "../auth/session";
 import { APP_INFO } from "../constants/formConfig";
 import {
@@ -1026,7 +1032,17 @@ export const fetchReviewQueueForRole = async ({
       : [];
     const normalizedItems = (items || [])
       .concat(skippedDirectorItems || [])
-      .map(normalizeQueueItem)
+      .map((raw) => {
+        if (raw && raw.declaration_version != null) {
+          setReviewVersion(
+            "teaching",
+            raw.email || raw.faculty_email,
+            raw.academic_year || raw.academicYear || params.academic_year,
+            raw.declaration_version,
+          );
+        }
+        return normalizeQueueItem(raw);
+      })
       .filter((item, index, list) => {
         const key = `${item.email || item.id}:${item.academicYear || ""}`;
         return list.findIndex((other) => `${other.email || other.id}:${other.academicYear || ""}` === key) === index;
@@ -1383,6 +1399,17 @@ export const submitWorkflowReview = async ({
     throw new Error(`Unknown reviewer role: ${role}`);
   }
 
+  const expectedVersion = getReviewVersion("teaching", subjectEmail, academicYear);
+  const remoteConflict = getRemoteConflict("teaching", subjectEmail, academicYear);
+  if (remoteConflict && expectedVersion === undefined) {
+    const conflictErr = new Error(
+      `This appraisal for ${subjectEmail} was already ${remoteConflict.decision} in another browser tab` +
+      `${remoteConflict.status ? ` (${remoteConflict.status})` : ""}. Please refresh the page before submitting.`
+    );
+    conflictErr.statusCode = 409;
+    throw conflictErr;
+  }
+
   const scorePayload = {
     part_a_score: n(partAScore),
     part_b_score: n(partBScore),
@@ -1394,15 +1421,33 @@ export const submitWorkflowReview = async ({
   const basePayload = {
     academic_year: academicYear,
     remarks,
+    ...(expectedVersion !== undefined ? { expected_version: expectedVersion } : {}),
   };
   const endpointUrl = `/appraisal-remarks/${endpoint}/${encodeURIComponent(subjectEmail)}`;
   const rejected = decision === "rejected";
   const forwarding = rejected ? workflowRejectionFor(role) : workflowForwardingFor(role, subjectProfile || {});
   const hierarchyHints = workflowHierarchyHintsFor(role, subjectProfile || {});
 
+  const finalizeSuccess = (res) => {
+    const out = res || {};
+    if (out.declaration_version != null) {
+      setReviewVersion("teaching", subjectEmail, academicYear, out.declaration_version);
+    }
+    broadcastReviewDecision({
+      kind: "teaching",
+      subjectEmail,
+      academicYear,
+      reviewerRole: role,
+      decision: rejected ? "rejected" : "approved",
+      status: out.status || "",
+      version: out.declaration_version ?? null,
+    });
+    return out;
+  };
+
   if (rejected) {
     const roleHints = rejectionRoleHintsFor(role);
-    return await api.put(endpointUrl, {
+    const rejResult = await api.put(endpointUrl, {
       ...basePayload,
       ...roleHints,
       ...forwarding,
@@ -1419,11 +1464,13 @@ export const submitWorkflowReview = async ({
       rejectedBy: role,
       rejection_reason: remarks,
       rejectionReason: remarks,
-    }) || {};
+    });
+    return finalizeSuccess(rejResult);
   }
 
   if (role === "vc") {
-    return await api.put(endpointUrl, { ...basePayload, ...scorePayload }) || {};
+    const vcResult = await api.put(endpointUrl, { ...basePayload, ...scorePayload });
+    return finalizeSuccess(vcResult);
   }
 
   let result;
@@ -1435,5 +1482,5 @@ export const submitWorkflowReview = async ({
     result = await api.put(endpointUrl, { ...basePayload, ...scorePayload, ...hierarchyHints });
   }
 
-  return result || {};
+  return finalizeSuccess(result);
 };

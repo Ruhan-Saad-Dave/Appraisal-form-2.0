@@ -1,5 +1,6 @@
 import { api } from "./api";
 import { getSnapshotVersion, setSnapshotVersion } from "./snapshotVersionStore";
+import { setReviewVersion } from "./reviewConcurrencySync";
 import { isDynamicAppraisalForm, submittedDynamicForm, readDynamicAppraisalResponse } from '../utils/dynamicAppraisalData';
 import { saveDynamicAppraisalDraft, submitDynamicAppraisal } from './dynamicAppraisalPersistence';
 import { storeUserSession } from "../auth/session";
@@ -583,6 +584,9 @@ export const fetchSavedAppraisal = async ({ facultyEmail, academicYear, useHisto
 const readSubmittedAppraisalResponse = async (data, facultyEmail, academicYear) =>{
  if (!data) {
  throw new Error(`No saved appraisal snapshot was found for ${facultyEmail} in academic year ${academicYear}. Check that the academic year matches the submitted record.`);
+ }
+ if (data.declaration_version != null) {
+   setReviewVersion("teaching", facultyEmail, academicYear, data.declaration_version);
  }
  if (isDynamicAppraisalForm(submittedDynamicForm(data))) return readDynamicAppraisalResponse(data);
  const snapshotPayload = isCurrentSessionUser(facultyEmail)

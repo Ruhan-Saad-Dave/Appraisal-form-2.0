@@ -13,6 +13,12 @@ import {
   workflowSourceFrom,
 } from "../utils/workflow";
 import { api } from "./api";
+import {
+  broadcastReviewDecision,
+  getRemoteConflict,
+  getReviewVersion,
+  setReviewVersion,
+} from "./reviewConcurrencySync";
 import { PRINT_REPORT_CSS, safeHtml, isFilledValue, fetchImageAsDataUrl } from "../utils/fullFormReport";
 
 // Re-exported so callers reading this module's workflow API find the RO routing rule alongside
@@ -485,6 +491,9 @@ export const normalizeNonTeachingForm = (
     form.submittedByRole,
     normalizeNonTeachingRole(role, role),
   );
+  if (row && row.version != null) {
+    setReviewVersion("non_teaching", row.staff_email || profile.email || form.info?.email, row.academic_year || form.info?.ay, row.version);
+  }
   const reportsToRegistrarSource = {
     ...profile,
     ...form,
@@ -1048,6 +1057,9 @@ export const decorateNonTeachingRow = (row, profile = {}) => {
   const roTotals = calculateNonTeachingTotals(form, "reporting_officer");
   const registrarTotals = calculateNonTeachingTotals(form, "registrar");
   const vcTotals = calculateNonTeachingTotals(form, "vc");
+  if (row && row.version != null) {
+    setReviewVersion("non_teaching", row.staff_email || profile.email || form.info?.email, row.academic_year || form.info?.ay, row.version);
+  }
   const reportsToRegistrarSource = {
     ...profile,
     ...row,
@@ -1122,12 +1134,18 @@ const normalizeNonTeachingQueueItem = (item = {}) => {
     form.info?.email,
   ));
   const ay = academicYear(firstNonEmpty(item.academicYear, item.academic_year, form.info?.ay));
+  if (item && item.version != null) {
+    setReviewVersion("non_teaching", staffEmail, ay, item.version);
+  }
   const name = firstNonEmpty(item.name, item.full_name, item.fullName, form.info?.name, staffEmail);
   let status = normalizeNonTeachingStatus(firstNonEmpty(item.status, form.status, NON_TEACHING_STATUS.DRAFT));
   const selfTotals = calculateNonTeachingTotals(form, "self");
   const roTotals = calculateNonTeachingTotals(form, "reporting_officer");
   const registrarTotals = calculateNonTeachingTotals(form, "registrar");
   const vcTotals = calculateNonTeachingTotals(form, "vc");
+  if (row && row.version != null) {
+    setReviewVersion("non_teaching", row.staff_email || profile.email || form.info?.email, row.academic_year || form.info?.ay, row.version);
+  }
   const reportsToRegistrarSource = {
     ...item,
     form,
@@ -1270,6 +1288,16 @@ export const submitNonTeachingReview = async ({
 
   const staffEmail = emailKey(item?.email || finalForm.info.email);
   const ay = academicYear(item?.academicYear || finalForm.info.ay);
+  const expectedVersion = getReviewVersion("non_teaching", staffEmail, ay);
+  const remoteConflict = getRemoteConflict("non_teaching", staffEmail, ay);
+  if (remoteConflict && expectedVersion === undefined) {
+    const conflictErr = new Error(
+      `This non-teaching appraisal for ${staffEmail} was already ${remoteConflict.decision} in another browser tab` +
+      `${remoteConflict.status ? ` (${remoteConflict.status})` : ""}. Please refresh the page before submitting.`
+    );
+    conflictErr.statusCode = 409;
+    throw conflictErr;
+  }
   const rejected = decision === "rejected";
   const rejectedStatus = `${roleLabel(role)} Rejected`;
   const requestPayload = {
@@ -1277,6 +1305,7 @@ export const submitNonTeachingReview = async ({
     total_score: calculateNonTeachingTotals(finalForm, authority).total,
     payload: rejected ? { ...finalForm, status: rejectedStatus } : finalForm,
     remarks,
+    ...(expectedVersion !== undefined ? { expected_version: expectedVersion } : {}),
     ...(rejected
       ? {
           decision: "rejected",
@@ -1291,6 +1320,19 @@ export const submitNonTeachingReview = async ({
     `/non-teaching/review/${encodeURIComponent(staffEmail)}`,
     requestPayload,
   );
+
+  if (data && data.version != null) {
+    setReviewVersion("non_teaching", staffEmail, ay, data.version);
+  }
+  broadcastReviewDecision({
+    kind: "non_teaching",
+    subjectEmail: staffEmail,
+    academicYear: ay,
+    reviewerRole: role,
+    decision: rejected ? "rejected" : "approved",
+    status: data?.status || (rejected ? rejectedStatus : ""),
+    version: data?.version ?? null,
+  });
 
   return decorateNonTeachingRow(data || {}, {
     email: staffEmail,

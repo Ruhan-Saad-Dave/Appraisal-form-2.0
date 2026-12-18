@@ -46,3 +46,12 @@ Appraisals move through several statuses:
 ## Rejection Logic
 
 A reviewer can reject an appraisal, which usually sends it back to the original submitter for edits. The `canReviewerRejectProfile()` function defines who has the authority to initiate a rejection.
+
+## Multi-Tab & Reviewer Concurrency Control (4 Layers)
+
+To prevent race conditions such as an HOD having two tabs open for the same faculty (rejecting in Tab A while approving in Tab B) or a stale tab regressing a workflow backward:
+
+1. **PostgreSQL Row-Level Locking (`SELECT ... FOR UPDATE`):** Backend locks `declarations` and `non_teaching_appraisals` rows during review/reject commits so simultaneous requests serialize cleanly.
+2. **Forward-Only State Machine (FSM) Guard:** Backend blocks approving an already-rejected appraisal (`HTTP 409`), rejecting after the stage moved on (`HTTP 403`/`409`), or overwriting scores/status backward once a higher authority has already reviewed (`HTTP 409`).
+3. **Optimistic Version Locking (`version` + `expected_version`):** `src/services/reviewConcurrencySync.js` tracks `declaration_version` / `non_teaching_appraisals.version` in memory per tab (never shared across tabs) and sends `expected_version` on every approve/reject call. Stale tabs receive `HTTP 409 Conflict`.
+4. **Real-Time Cross-Tab Sync (`BroadcastChannel` + `storage` fallback):** On every approve/reject commit, `broadcastReviewDecision()` notifies all other open tabs, which immediately display `src/components/CrossTabReviewBanner.jsx` with a 1-click **Refresh Page** button.
