@@ -14,6 +14,9 @@ The application is designed for an academic appraisal workflow where faculty and
 - Supporting document upload/view support for appraisal entries
 - Printable/generated appraisal reports with detailed section summaries
 - Protected routes and profile-driven dashboard routing
+- **4-Layer Multi-Tab & Reviewer Concurrency Control:** Per-tab optimistic `expected_version` tracking (`src/services/reviewConcurrencySync.js`, `snapshotVersionStore.js`) plus real-time `BroadcastChannel` cross-tab conflict alerts (`src/components/CrossTabReviewBanner.jsx`) paired with backend row locking & forward-only state-machine guards
+- **Scheduled Maintenance Broadcast Banner:** Live top marquee warning + OS desktop notification whenever Admin triggers a server maintenance countdown (`src/components/MaintenanceBanner.jsx`)
+- **Testing-Server-Only CI/CD:** `.github/workflows/ci-cd-testing.yml` runs `npm ci && npm run build` on `staging` & `main` and deploys only `staging` → `:3002` (production stays manual; see `Faculty_appraisal/Docs/CICD_TESTING_PIPELINE_GUIDE.md`)
 - Deployment-ready setup for Vite, Netlify, Firebase Hosting, Docker, and Nginx
 
 ## Tech Stack
