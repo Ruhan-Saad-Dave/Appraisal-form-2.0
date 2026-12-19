@@ -1,7 +1,8 @@
 import { useState } from "react";
 import DashboardLayout from "../../components/dashboard/DashboardLayout";
 import DashboardSidebar from "../../components/dashboard/DashboardSidebar";
-import { APP_INFO, MyAppraisalSection } from "../../features/faculty-appraisal";
+import { APP_INFO } from "../../constants/formConfig";
+import MyAppraisalSection from "../../features/faculty-appraisal/forms/standard/MyAppraisalSection";
 import { useAssignedFormAssignment } from "../../features/faculty-appraisal/hooks/useAssignedFormAssignment";
 import { useCustomFormParts } from "../../features/faculty-appraisal/hooks/useCustomFormParts";
 

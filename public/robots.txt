@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /login
+Disallow: /dashboard
+Disallow: /profile
+Disallow: /edit-profile

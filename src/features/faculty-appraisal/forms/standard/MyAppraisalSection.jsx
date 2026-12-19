@@ -1,14 +1,15 @@
-import StandardMyAppraisal from "./StandardMyAppraisal";
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { isLegacyTwoPartAcademicYear } from './legacyPreviousYearReportUtils';
 import { FORM_TYPES, formTypeForSchool } from "../../../../constants/formRouting";
 import { useSchools } from "../../../../services/schoolsService";
 import { api } from "../../../../services/api";
-import CreativeMyAppraisalSection from "../CreativeSchool/CreativeMyAppraisalSection";
 import { getSchoolByValue } from "../../../../constants/universityHierarchy";
 import { getActiveAcademicYear } from "../../../../auth/session";
-import AssignedSchemaPreview from "../../components/AssignedSchemaPreview";
-import SchemaPreviewOverview from "../../components/SchemaPreviewOverview";
+
+const StandardMyAppraisal = lazy(() => import("./StandardMyAppraisal"));
+const CreativeMyAppraisalSection = lazy(() => import("../CreativeSchool/CreativeMyAppraisalSection"));
+const AssignedSchemaPreview = lazy(() => import("../../components/AssignedSchemaPreview"));
+const SchemaPreviewOverview = lazy(() => import("../../components/SchemaPreviewOverview"));
 
 const IGNORED_META_KEYS = new Set(['sectionSaveStatus', 'academicYear', 'ay', 'form_family']);
 
@@ -111,30 +112,46 @@ export default function MyAppraisalSection({
       ? ''
       : (snapshotForm.resolved || schoolAssignment);
 
+  const formFallback = (
+    <div role="status" style={{ padding: 20, color: "#64748b", fontSize: 14 }}>
+      Loading appraisal form…
+    </div>
+  );
+
   // Opt-in dynamic schema renderer; historical years stick to their saved form_family.
   if (effectiveAssignment.startsWith('custom_') && !isLegacyYear) {
-    return <SchemaPreviewOverview key={`${school}:${effectiveAssignment}:${previewYear}`} school={school} academicYear={previewYear} progress={progress?.academicYear === previewYear && progress?.assignment === effectiveAssignment ? progress : null}><AssignedSchemaPreview assignment={effectiveAssignment} school={school} academicYear={previewYear} sectionTab={sectionTab} onSectionTabChange={onSectionTabChange} onProgressChange={setProgress} /></SchemaPreviewOverview>;
+    return (
+      <Suspense fallback={formFallback}>
+        <SchemaPreviewOverview key={`${school}:${effectiveAssignment}:${previewYear}`} school={school} academicYear={previewYear} progress={progress?.academicYear === previewYear && progress?.assignment === effectiveAssignment ? progress : null}>
+          <AssignedSchemaPreview assignment={effectiveAssignment} school={school} academicYear={previewYear} sectionTab={sectionTab} onSectionTabChange={onSectionTabChange} onProgressChange={setProgress} />
+        </SchemaPreviewOverview>
+      </Suspense>
+    );
   }
 
   if (formType === FORM_TYPES.MEDIA_COMM || formType === FORM_TYPES.DESIGN_ARTS) {
     return (
-      <CreativeMyAppraisalSection
-        sectionTab={sectionTab}
-        onSectionTabChange={onSectionTabChange}
-        defaultDesignation={defaultDesignation}
-        defaultAcademicYear={selectedYear}
-      />
+      <Suspense fallback={formFallback}>
+        <CreativeMyAppraisalSection
+          sectionTab={sectionTab}
+          onSectionTabChange={onSectionTabChange}
+          defaultDesignation={defaultDesignation}
+          defaultAcademicYear={selectedYear}
+        />
+      </Suspense>
     );
   }
 
   return (
-    <StandardMyAppraisal
-      sectionTab={sectionTab}
-      onSectionTabChange={onSectionTabChange}
-      defaultDesignation={defaultDesignation}
-      defaultAcademicYear={selectedYear}
-      titleNameFallback={titleNameFallback}
-      subtitleSeparator={subtitleSeparator}
-    />
+    <Suspense fallback={formFallback}>
+      <StandardMyAppraisal
+        sectionTab={sectionTab}
+        onSectionTabChange={onSectionTabChange}
+        defaultDesignation={defaultDesignation}
+        defaultAcademicYear={selectedYear}
+        titleNameFallback={titleNameFallback}
+        subtitleSeparator={subtitleSeparator}
+      />
+    </Suspense>
   );
 }
