@@ -17,6 +17,7 @@ import DynamicMatrixTable from '../../faculty-appraisal/components/DynamicMatrix
 import { matrixAnswersFromRows } from '../../faculty-appraisal/components/dynamicMatrixAdapter';
 import { ArrowLeft, ClipboardList } from 'lucide-react';
 import FacultyInfoSection from '../../../components/appraisal/common/FacultyInfoSection';
+import ResearchVerificationPanel from '../../../components/appraisal/common/ResearchVerificationPanel';
 import { useReviewFeedback } from '../../../components/reviewFeedbackContext';
 import { fetchDynamicFormSchema } from '../services/dynamicFormSchemaCache';
 import DynamicRegistrarPartView from './DynamicRegistrarPartView';
@@ -454,6 +455,9 @@ export default function DynamicAuthorityReviewPanel({ subject, onBack, onSubmit,
       </button>
     </nav>
     <div key={activeKey} className="dynamic-review-tab-content">
+    {(isSummary || activeKey === `part:${parts[0].label}`) && (
+      <ResearchVerificationPanel facultyEmail={subjectEmail} academicYear={academicYear} />
+    )}
     {activeKey === `part:${parts[0].label}` && <FacultyInfoSection rows={[
       ['Academic Year', academicYear], ['Name', name], ['Qualification', profile.qual || profile.qualification],
       ['Designation', profile.desig || profile.designation], ['School', profile.school],
