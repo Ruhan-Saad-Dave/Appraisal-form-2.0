@@ -759,6 +759,153 @@ export default function StandardMyAppraisal({
   const [appraisalLocked, setAppraisalLocked] = useState(false);
   const [sectionSaveStatus, setSectionSaveStatus] = useState({ partA: false, partB: false, partC: false, partD: false, partE: false });
   const [summaryOtherInfo, setSummaryOtherInfo] = useState("");
+  const [aiFilledNotice, setAiFilledNotice] = useState(null);
+
+  // Listen for Marked AI Auto-Fill events from SupportChatWidget (Standard + Dynamic Forms)
+  useEffect(() => {
+    const onAutofill = (evt) => {
+      const detail = evt?.detail;
+      if (!detail || detail.target_kind !== "table_row" || !detail.fields || formLocked) return;
+      const code = String(detail.section_code || "").trim();
+      const f = detail.fields || {};
+      const codeLow = code.toLowerCase();
+      let undoFn = null;
+
+      if (codeLow === "part_b_journals") {
+        const snapshot = journals;
+        const row = {
+          title: String(f.title || ""),
+          journal: String(f.journal || ""),
+          issn: String(f.issn || ""),
+          index: String(f.indexing || f.index || ""),
+          score: f.score != null ? String(f.score) : "",
+          hod: "",
+          director: "",
+          _aiFilled: true,
+        };
+        setJournals((prev) => {
+          const isSingleBlank = prev.length === 1 && !prev[0].title && !prev[0].journal;
+          return isSingleBlank ? [row] : [...prev, row];
+        });
+        undoFn = () => setJournals(snapshot);
+      } else if (codeLow === "part_b_books") {
+        const snapshot = books;
+        const row = {
+          title: String(f.title || ""),
+          book: String(f.book || ""),
+          issn: String(f.isbn || f.issn || ""),
+          pub: String(f.publisher || ""),
+          coauth: "",
+          first: "",
+          score: f.score != null ? String(f.score) : "",
+          hod: "",
+          director: "",
+          _aiFilled: true,
+        };
+        setBooks((prev) => {
+          const isSingleBlank = prev.length === 1 && !prev[0].title && !prev[0].book;
+          return isSingleBlank ? [row] : [...prev, row];
+        });
+        undoFn = () => setBooks(snapshot);
+      } else if (codeLow === "part_b_conferences") {
+        const snapshot = confs;
+        const row = {
+          title: String(f.title || ""),
+          type: "",
+          org: String(f.organization || f.org || ""),
+          level: String(f.level || ""),
+          score: f.score != null ? String(f.score) : "",
+          hod: "",
+          director: "",
+          _aiFilled: true,
+        };
+        setConfs((prev) => {
+          const isSingleBlank = prev.length === 1 && !prev[0].title && !prev[0].org;
+          return isSingleBlank ? [row] : [...prev, row];
+        });
+        undoFn = () => setConfs(snapshot);
+      } else if (codeLow === "part_b_patents") {
+        const snapshot = patents;
+        const row = {
+          title: String(f.title || ""),
+          type: "",
+          date: "",
+          status: String(f.patent_status || f.status || ""),
+          fileNo: String(f.file_no || f.fileNo || ""),
+          score: f.score != null ? String(f.score) : "",
+          hod: "",
+          director: "",
+          _aiFilled: true,
+        };
+        setPatents((prev) => {
+          const isSingleBlank = prev.length === 1 && !prev[0].title && !prev[0].fileNo;
+          return isSingleBlank ? [row] : [...prev, row];
+        });
+        undoFn = () => setPatents(snapshot);
+      } else if (codeLow === "part_b_projects") {
+        const snapshot = projects2;
+        const row = {
+          title: String(f.title || ""),
+          agency: String(f.agency || ""),
+          date: "",
+          amount: f.amount != null ? String(f.amount) : "",
+          role: String(f.role || ""),
+          status: String(f.project_status || f.status || ""),
+          score: f.score != null ? String(f.score) : "",
+          hod: "",
+          max: B4_PROJECT_MAX,
+          _aiFilled: true,
+        };
+        setProjects2((prev) => {
+          const isSingleBlank = prev.length === 1 && !prev[0].title && !prev[0].agency;
+          return isSingleBlank ? [row] : [...prev, row];
+        });
+        undoFn = () => setProjects2(snapshot);
+      } else if (codeLow === "part_a_innovation") {
+        const snapshot = innovDetails;
+        setInnovDetails(String(f.details || ""));
+        undoFn = () => setInnovDetails(snapshot);
+      } else if (codeLow === "part_c_activities") {
+        const snapshot = deptActs;
+        const row = {
+          activity: String(f.activity || ""),
+          details: String(f.details || ""),
+          score: f.score != null ? String(f.score) : "",
+          hod: "",
+          director: "",
+          _aiFilled: true,
+        };
+        setDeptActs((prev) => {
+          const isSingleBlank = prev.length === 1 && !prev[0].activity && !prev[0].details;
+          return isSingleBlank ? [row] : [...prev, row];
+        });
+        undoFn = () => setDeptActs(snapshot);
+      } else if (codeLow === "part_d_summary") {
+        const snapshot = summaryOtherInfo;
+        setSummaryOtherInfo(String(f.other_info || ""));
+        undoFn = () => setSummaryOtherInfo(snapshot);
+      } else if (code) {
+        // Dynamic Form section auto-fill (appends marked row into customFormData[section_code])
+        const snapshot = customFormData;
+        setCustomFormData((prev) => {
+          const existing = Array.isArray(prev?.[code]) ? prev[code] : [];
+          return { ...prev, [code]: [...existing, { ...f, _aiFilled: true }] };
+        });
+        undoFn = () => setCustomFormData(snapshot);
+      }
+
+      if (undoFn) {
+        detail.markHandled?.();
+        setAiFilledNotice({
+          label: detail.label || code || "Form Section",
+          sectionCode: code,
+          undo: undoFn,
+        });
+      }
+    };
+    window.addEventListener("pbas:support-autofill", onAutofill);
+    return () => window.removeEventListener("pbas:support-autofill", onAutofill);
+  }, [formLocked, journals, books, confs, patents, projects2, innovDetails, deptActs, summaryOtherInfo, customFormData]);
   const [savingSection, setSavingSection] = useState(null);
   const [workflowDeclaration, setWorkflowDeclaration] = useState(null);
   const [workflowReviews, setWorkflowReviews] = useState([]);
@@ -1907,6 +2054,47 @@ export default function StandardMyAppraisal({
 
   return (
     <div className="appraisal-form-shell" style={{ position: "relative", display: "flex", flexDirection: "column", gap: 24 }}>
+      {aiFilledNotice && (
+        <div
+          role="status"
+          style={{
+            background: "#fffbeb",
+            border: "1.5px solid #f59e0b",
+            borderRadius: 12,
+            padding: "12px 16px",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+            flexWrap: "wrap",
+            color: "#92400e",
+            fontSize: 13,
+          }}
+        >
+          <div>
+            <strong>✨ AI-Filled — Please Verify:</strong> Draft values were inserted into <strong>{aiFilledNotice.label}</strong>. Review every field carefully and click <strong>Save</strong> when ready.
+          </div>
+          <div style={{ display: "flex", gap: 8 }}>
+            <button
+              type="button"
+              onClick={() => setAiFilledNotice(null)}
+              style={{ padding: "6px 12px", borderRadius: 8, border: "none", background: "#16a34a", color: "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer" }}
+            >
+              ✓ Looks Good
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                aiFilledNotice.undo?.();
+                setAiFilledNotice(null);
+              }}
+              style={{ padding: "6px 12px", borderRadius: 8, border: "1px solid #d97706", background: "#fff", color: "#92400e", fontWeight: 700, fontSize: 12, cursor: "pointer" }}
+            >
+              ↩ Undo AI Fill
+            </button>
+          </div>
+        </div>
+      )}
       {submitDialogState && <SubmissionConfirmDialog state={submitDialogState} academicYear={info.ay} successMessage="Your appraisal has been submitted successfully and is now locked for review." errorMessage={`Unable to submit appraisal.\n\n${submissionError}`} onCancel={() => setSubmitDialogState(null)} onConfirm={() => { setSubmitDialogState("submitting"); void handleSubmitAppraisal(true); }} />}
       {loadingYearData && (
         <div className="appraisal-year-loading-overlay" role="status" aria-live="polite">

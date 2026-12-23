@@ -4,6 +4,7 @@ import ProtectedRoute from "./auth/ProtectedRoute";
 import ErrorBoundary from "./components/ErrorBoundary";
 import MaintenanceBanner from "./components/MaintenanceBanner";
 import CrossTabReviewBanner from "./components/CrossTabReviewBanner";
+import SupportChatWidget from "./components/SupportChatWidget";
 import { getActiveAcademicYear, normalizeRole, setActiveAcademicYear, storeUserSession } from "./auth/session";
 import { APP_INFO } from "./constants/formConfig";
 import { getMe } from "./services/authService";
@@ -200,6 +201,7 @@ export default function App() {
     <ErrorBoundary>
       <MaintenanceBanner />
       <CrossTabReviewBanner />
+      <SupportChatWidget />
       <Suspense fallback={<PageLoader />}>
         <Routes>
           <Route path="/login" element={<Login />} />
