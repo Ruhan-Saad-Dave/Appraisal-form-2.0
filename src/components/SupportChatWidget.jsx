@@ -76,6 +76,8 @@ export default function SupportChatWidget() {
   const [latestAutofill, setLatestAutofill] = useState(null);
   const [autofillBanner, setAutofillBanner] = useState("");
   const [input, setInput] = useState("");
+  const [taggedSection, setTaggedSection] = useState("");
+  const [taggedColumn, setTaggedColumn] = useState("");
   const [voiceUsedThisTurn, setVoiceUsedThisTurn] = useState(false);
   const [attachment, setAttachment] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -191,6 +193,8 @@ export default function SupportChatWidget() {
         message: trimmed,
         portal: effectivePortal,
         academicYear: auth.academicYear,
+        sectionCode: taggedSection,
+        columnKey: taggedColumn,
         routePath: location.pathname,
         voiceUsed: voiceUsedThisTurn,
         attachment,
@@ -727,6 +731,82 @@ export default function SupportChatWidget() {
                     </button>
                   </div>
                 )}
+                {/* Table & Column Tagging Bar (populated live from user's authorized form schema) */}
+                {Array.isArray(quickHelp?.sections_summary) && quickHelp.sections_summary.length > 0 && (
+                  <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
+                    <select
+                      aria-label="Tag a form table or section"
+                      value={taggedSection}
+                      onChange={(e) => {
+                        setTaggedSection(e.target.value);
+                        setTaggedColumn("");
+                      }}
+                      style={{
+                        flex: 1,
+                        minWidth: 135,
+                        fontSize: 11,
+                        padding: "4px 6px",
+                        borderRadius: 6,
+                        border: "1px solid #cbd5e1",
+                        background: taggedSection ? "#eff6ff" : "#f8fafc",
+                        color: "#1e293b",
+                      }}
+                    >
+                      <option value="">📌 Tag a Table (Optional)</option>
+                      {quickHelp.sections_summary.map((s) => (
+                        <option key={s.code} value={s.code}>
+                          {s.title}
+                        </option>
+                      ))}
+                    </select>
+                    {taggedSection && (() => {
+                      const sec = quickHelp.sections_summary.find((s) => s.code === taggedSection);
+                      const cols = Array.isArray(sec?.columns) ? sec.columns : [];
+                      if (!cols.length) return null;
+                      return (
+                        <select
+                          aria-label="Tag a specific column"
+                          value={taggedColumn}
+                          onChange={(e) => setTaggedColumn(e.target.value)}
+                          style={{
+                            flex: 1,
+                            minWidth: 115,
+                            fontSize: 11,
+                            padding: "4px 6px",
+                            borderRadius: 6,
+                            border: "1px solid #cbd5e1",
+                            background: taggedColumn ? "#eff6ff" : "#f8fafc",
+                            color: "#1e293b",
+                          }}
+                        >
+                          <option value="">All Columns</option>
+                          {cols.map((c) => {
+                            const cKey = typeof c === "string" ? c : c.key;
+                            const cLabel = typeof c === "string" ? c : c.label || c.key;
+                            return (
+                              <option key={cKey} value={cKey}>
+                                {cLabel}
+                              </option>
+                            );
+                          })}
+                        </select>
+                      );
+                    })()}
+                    {taggedSection && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTaggedSection("");
+                          setTaggedColumn("");
+                        }}
+                        title="Clear table/column tag"
+                        style={{ background: "none", border: "none", color: "#64748b", cursor: "pointer", fontSize: 12, padding: "0 4px" }}
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
+                )}
                 <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                   {status?.doc_upload_enabled && (
                     <>
@@ -814,6 +894,9 @@ export default function SupportChatWidget() {
                   >
                     Send
                   </button>
+                </div>
+                <div style={{ fontSize: 10, color: "#64748b", textAlign: "center", lineHeight: 1.35, paddingTop: 2 }}>
+                  AI responses may not always be accurate. Please verify important details or contact your HOD, HR, or System Administrator if you have doubts.
                 </div>
               </form>
             </>

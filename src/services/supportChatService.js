@@ -80,6 +80,7 @@ export async function sendSupportChatMessage({
   portal = "faculty",
   academicYear = "2026-2027",
   sectionCode = "",
+  columnKey = "",
   targetFacultyEmail = "",
   routePath = "",
   voiceUsed = false,
@@ -90,6 +91,7 @@ export async function sendSupportChatMessage({
   formData.append("portal", portal);
   formData.append("academic_year", academicYear);
   if (sectionCode) formData.append("section_code", sectionCode);
+  if (columnKey) formData.append("column_key", columnKey);
   if (targetFacultyEmail) formData.append("target_faculty_email", targetFacultyEmail);
   if (routePath) formData.append("route_path", routePath);
   formData.append("voice_used", voiceUsed ? "true" : "false");
