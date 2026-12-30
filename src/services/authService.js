@@ -4,9 +4,22 @@ import { refreshSchoolsOnce } from "./schoolsService";
 
 export const login = async (email, password) => {
   const data = await api.post("/auth/login", { email, password });
+  if (data?.mfa_required) {
+    return data;
+  }
   // Make sure the live schools list (incl. admin-created "dynamic" schools) is loaded BEFORE we
   // canonicalise and persist this user's school - otherwise a dynamic-school user's `school`
   // gets stored empty and their review queue / routing never matches. Non-blocking on failure.
+  await refreshSchoolsOnce().catch(() => {});
+  storeUserSession({ token: data.token, profile: data.profile });
+  return data;
+};
+
+export const verifyMfa = async (mfaToken, code) => {
+  const data = await api.post("/auth/verify-mfa", {
+    mfa_token: mfaToken,
+    code: String(code || "").trim(),
+  });
   await refreshSchoolsOnce().catch(() => {});
   storeUserSession({ token: data.token, profile: data.profile });
   return data;

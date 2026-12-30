@@ -1,7 +1,7 @@
 /* eslint-disable no-unused-vars */
 import { useState, useEffect } from "react";
 import { useNavigate, Link, useLocation } from "react-router-dom";
-import { login, forgotPassword } from "../services/authService";
+import { login, verifyMfa, forgotPassword } from "../services/authService";
 import { refreshAcademicYearCycles } from "../services/academicYearCycles";
 import { isValidEmail, normalizeEmail } from "../utils/validation";
 import {
@@ -65,6 +65,8 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
   const [ssoLoading, setSsoLoading] = useState(false);
   const [resetLoading, setResetLoading] = useState(false);
+  const [mfaToken, setMfaToken] = useState("");
+  const [otpCode, setOtpCode] = useState("");
 
   const { isConfigured: isSsoConfigured } = getKeycloakConfig();
 
@@ -179,7 +181,13 @@ export default function Login() {
     setMessage("");
 
     try {
-      await login(email, pw);
+      const res = await login(email, pw);
+      if (res?.mfa_required && res?.mfa_token) {
+        setMfaToken(res.mfa_token);
+        setOtpCode("");
+        setMessage("A 6-digit verification code has been sent to your email. Please enter it below to complete login.");
+        return;
+      }
       // Populate every available academic year cycle (current + previous) before the dashboard
       // mounts, so the year dropdown shows previous years immediately on first login instead of
       // only the current year until a manual page refresh happens to trigger this fetch.
@@ -192,8 +200,32 @@ export default function Login() {
     }
   };
 
+  const handleVerifyMfa = async () => {
+    const cleanCode = otpCode.replace(/\s+/g, "").trim();
+    if (!cleanCode || cleanCode.length < 6) {
+      setError("Please enter the 6-digit verification code sent to your email.");
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+
+    try {
+      await verifyMfa(mfaToken, cleanCode);
+      await refreshAcademicYearCycles();
+      navigate("/dashboard", { replace: true });
+    } catch (err) {
+      setError(err?.message || "Invalid or expired verification code. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleKeyDown = (e) => {
-    if (e.key === "Enter") handleLogin();
+    if (e.key === "Enter") {
+      if (mfaToken) handleVerifyMfa();
+      else handleLogin();
+    }
   };
 
   const handleForgotPassword = async () => {
@@ -379,48 +411,86 @@ export default function Login() {
               </>
             )}
 
-            <input
-              className="dyp-input"
-              type="email"
-              placeholder="Enter email address"
-              value={username}
-              onChange={e => setUsername(e.target.value)}
-              onKeyDown={handleKeyDown}
-              autoComplete="email"
-              maxLength={254}
-            />
+            {mfaToken ? (
+              <>
+                <input
+                  className="dyp-input"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  placeholder="Enter 6-digit verification code"
+                  value={otpCode}
+                  onChange={e => setOtpCode(e.target.value.replace(/[^0-9]/g, "").slice(0, 6))}
+                  onKeyDown={handleKeyDown}
+                  maxLength={6}
+                  autoFocus
+                  style={{ letterSpacing: "4px", textAlign: "center", fontSize: 16, fontWeight: 700 }}
+                />
 
-            <div style={{ position: "relative", marginBottom: 2 }}>
-              <input
-                className="dyp-input"
-                style={{ marginBottom: 0, paddingRight: 52 }}
-                type={showPw ? "text" : "password"}
-                placeholder="Enter password"
-                value={password}
-                onChange={e => setPassword(e.target.value)}
-                onKeyDown={handleKeyDown}
-                autoComplete="current-password"
-              />
-              <button
-                type="button"
-                style={s.eyeBtn}
-                onClick={() => setShowPw(v => !v)}
-                aria-label={showPw ? "Hide password" : "Show password"}
-                title={showPw ? "Hide password" : "Show password"}
-              >
-                <EyeIcon hidden={showPw} />
-              </button>
-            </div>
+                <button className="dyp-btn" onClick={handleVerifyMfa} disabled={loading}>
+                  {loading ? "Verifying..." : "Verify & Login"}
+                </button>
 
-            <div style={{ marginBottom: 16 }} />
+                <button
+                  className="dyp-forgot"
+                  type="button"
+                  onClick={() => {
+                    setMfaToken("");
+                    setOtpCode("");
+                    setError("");
+                    setMessage("");
+                  }}
+                  disabled={loading}
+                >
+                  ← Back to Login
+                </button>
+              </>
+            ) : (
+              <>
+                <input
+                  className="dyp-input"
+                  type="email"
+                  placeholder="Enter email address"
+                  value={username}
+                  onChange={e => setUsername(e.target.value)}
+                  onKeyDown={handleKeyDown}
+                  autoComplete="email"
+                  maxLength={254}
+                />
 
-            <button className="dyp-btn" onClick={handleLogin} disabled={loading || ssoLoading}>
-              {loading ? "Signing in..." : "Login"}
-            </button>
+                <div style={{ position: "relative", marginBottom: 2 }}>
+                  <input
+                    className="dyp-input"
+                    style={{ marginBottom: 0, paddingRight: 52 }}
+                    type={showPw ? "text" : "password"}
+                    placeholder="Enter password"
+                    value={password}
+                    onChange={e => setPassword(e.target.value)}
+                    onKeyDown={handleKeyDown}
+                    autoComplete="current-password"
+                  />
+                  <button
+                    type="button"
+                    style={s.eyeBtn}
+                    onClick={() => setShowPw(v => !v)}
+                    aria-label={showPw ? "Hide password" : "Show password"}
+                    title={showPw ? "Hide password" : "Show password"}
+                  >
+                    <EyeIcon hidden={showPw} />
+                  </button>
+                </div>
 
-            <button className="dyp-forgot" onClick={handleForgotPassword} disabled={resetLoading}>
-              {resetLoading ? "Sending reset link..." : "Forgot password?"}
-            </button>
+                <div style={{ marginBottom: 16 }} />
+
+                <button className="dyp-btn" onClick={handleLogin} disabled={loading || ssoLoading}>
+                  {loading ? "Signing in..." : "Login"}
+                </button>
+
+                <button className="dyp-forgot" onClick={handleForgotPassword} disabled={resetLoading}>
+                  {resetLoading ? "Sending reset link..." : "Forgot password?"}
+                </button>
+              </>
+            )}
 
           </div>
 
